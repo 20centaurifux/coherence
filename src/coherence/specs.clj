@@ -18,7 +18,11 @@
 
 (s/def ::id (s/or :int integer?
                   :uuid uuid?
-                  :string string?))
+                  :string string?
+                  :keyword keyword?
+                  :composite (s/coll-of ::id
+                                        :kind vector?
+                                        :min-count 2)))
 
 (s/def ::identity (s/tuple ::kind ::id))
 

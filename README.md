@@ -53,6 +53,8 @@ The example below initializes a SQLite database (which requires the org.xerial/s
 
 An *actor* has a *reason* for applying a *patch* that changes an *aggregate*. Patches may associate values with specified keys and dissociate keys from an aggregate.
 
+Actors, aggregates and triggers are identified by a pair `[kind id]`, where `kind` is a keyword. An ID may be an integer, UUID, string, keyword (including namespaced keywords), or a composite ID represented by a vector of at least two components. Each component may itself be any supported ID, allowing nested composite IDs.
+
 ```clojure
 ;; Alice adds two books to the store
 (rebase! store

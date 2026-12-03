@@ -89,6 +89,15 @@
 (deftest test-reader_read-events_no-replay
   (rt/test-read-events_no-replay store))
 
+(deftest test-reader_ids_roundtrip
+  (rt/test-ids_roundtrip store))
+
+(deftest test-reader_ids_type-sensitive-filtering
+  (rt/test-ids_type-sensitive-filtering store))
+
+(deftest test-reader_ids_replay
+  (rt/test-ids_replay store))
+
 (deftest test-reader_read-events_replay
   (rt/test-read-events_replay store))
 

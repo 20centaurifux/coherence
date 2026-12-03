@@ -44,7 +44,7 @@
                     :action {:reason ::create
                              :actor [:test 1]
                              :aggregate [:thing 1]
-                             :patch {:assoc {:a  1}}}}]]
+                             :patch {:assoc {:a 1}}}}]]
       (write-events store actions)
       (with-open [reader (open-read store)]
         (is (= 100 (max-seq-no reader)))))))
@@ -116,6 +116,96 @@
       (with-open [reader (open-read store)]
         (let [result (read-events reader (map identity) conj [] 2)]
           (is (= (drop 1 actions) result)))))))
+
+(def ^:private id-cases
+  [["integer" 1 2]
+   ["UUID"
+    #uuid "00000000-0000-0000-0000-000000000001"
+    #uuid "00000000-0000-0000-0000-000000000002"]
+   ["string" "1" "2"]
+   ["UUID strings"
+    "00000000-0000-0000-0000-000000000001"
+    "00000000-0000-0000-0000-000000000002"]
+   ["keyword strings" "foo" ":foo"]
+   ["namespaced keyword strings" "ns/foo" ":ns/foo"]
+   ["composite strings" "[1 2]" "[2 1]"]
+   ["keyword" :foo :bar]
+   ["namespaced keyword" :ns/foo :other/foo]
+   ["composite" [1 "foo"] [1 :foo]]
+   ["composite order" [1 2] [2 1]]
+   ["mixed composite"
+    [1 #uuid "00000000-0000-0000-0000-000000000001" "foo" :foo :ns/foo]
+    [1 #uuid "00000000-0000-0000-0000-000000000001" "foo" :foo :other/foo]]
+   ["nested composite" [[1 2] 3] [1 [2 3]]]])
+
+(defn test-ids_roundtrip
+  [store]
+  (let [actions (mapv (fn [seq-no id]
+                        {:seq-no seq-no
+                         :source ::test
+                         :timestamp (utils/now)
+                         :action {:reason ::create
+                                  :actor [:test id]
+                                  :aggregate [:thing id]
+                                  :patch {:assoc {:a 1}}}
+                         :triggers #{[:trg id] [:other-trg id]}})
+                      (iterate inc 1)
+                      (mapcat rest id-cases))]
+    (write-events store actions)
+    (testing "all ID forms retain their type, namespace and structure after reading"
+      (with-open [reader (open-read store)]
+        (is (= actions (read-events reader (map identity) conj [] 0)))))))
+
+(defn test-ids_type-sensitive-filtering
+  [store]
+  (let [ids (distinct (mapcat rest id-cases))
+        identities (mapv #(vector :thing %) ids)
+        actions (mapv (fn [seq-no aggregate]
+                        {:seq-no seq-no
+                         :source ::test
+                         :timestamp (utils/now)
+                         :action {:reason ::create
+                                  :actor [:test 1]
+                                  :aggregate aggregate
+                                  :patch {:assoc {:a 1}}}})
+                      (iterate inc 1)
+                      identities)]
+    (write-events store actions)
+    (with-open [reader (open-read store)]
+      (doseq [[aggregate action] (map vector identities actions)]
+        (testing (str "filter selects only " (pr-str aggregate))
+          (is (= [action]
+                 (filter-aggregates reader (map identity) conj [] 0 [aggregate]))))
+
+        (testing (str "conflict query selects only " (pr-str aggregate))
+          (is (= [action] (query-conflicts reader 1 aggregate))))))))
+
+(defn test-ids_replay
+  [store]
+  (doseq [[label first-id second-id] id-cases]
+    (let [base (seq-no store)
+          action (fn [seq-no id]
+                   {:seq-no (+ base seq-no)
+                    :source ::test
+                    :timestamp (utils/now)
+                    :action {:reason ::update
+                             :actor [:test id]
+                             :aggregate [:thing id]
+                             :patch {:assoc {:a seq-no}}}
+                    :triggers #{[:trg id]}})
+          skipped (action 1 first-id)
+          replayed (action 2 second-id)
+          effect {:seq-no (+ base 3)
+                  :source ::test
+                  :timestamp (utils/now)
+                  :effect {:reason ::refresh
+                           :trigger [:trg second-id]}}
+          current (action 4 first-id)]
+      (write-events store [skipped replayed effect current])
+      (testing (str "effect replays only actions with the matching trigger: " label)
+        (with-open [reader (open-read store)]
+          (is (= [replayed current]
+                 (read-events reader (map identity) conj [] (:seq-no effect)))))))))
 
 (defn test-read-events_replay
   [store]
