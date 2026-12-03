@@ -25,6 +25,8 @@ Events have a *sequence number* to preserve order. To trace individual state cha
 
 **coherence** comes with a JDBC implementation for storing and retrieving events. A JDBC driver for a database compatible with [HoneySQL](https://github.com/seancorfield/honeysql) is required.
 
+The JDBC store persists timestamps with second precision; any fractional seconds are discarded. Patch values must be readable as EDN after serialization with `pr-str`.
+
 The example below initializes a SQLite database (which requires the org.xerial/sqlite-jdbc driver).
 
 ```clojure
