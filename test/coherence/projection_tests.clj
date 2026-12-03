@@ -56,11 +56,25 @@
         (let [actual (apply-patch {:a {:b 1 :c 2} :d 3} patch)]
           (is (= {:a {:c 2} :d 3} actual))))))
 
+  (testing "dissoc all keys"
+    (let [patch {:dissoc :all}]
+      (is (= {} (apply-patch {:a 1 :b {:c 2}} patch)))))
+
+  (testing "dissoc all keys before assoc"
+    (let [patch {:dissoc :all
+                 :assoc {:a 3}}]
+      (is (= {:a 3} (apply-patch {:a 1 :b 2} patch)))))
+
   (testing "assoc & dissoc"
-    (let [patch {:assoc {[:a :b] 1}
-                 :dissoc [:c]}
+    (let [patch {:dissoc [:c]
+                 :assoc {[:a :b] 1}}
           result (apply-patch  {:a {:d 2} :c 3 :d 4} patch)]
-      (is (= {:a {:b 1 :d 2} :d 4} result)))))
+      (is (= {:a {:b 1 :d 2} :d 4} result))))
+
+  (testing "dissoc is applied before assoc"
+    (let [patch {:dissoc [:a]
+                 :assoc {:a 2}}]
+      (is (= {:a 2} (apply-patch {:a 1} patch))))))
 
 (deftest test-project
   (let [events [{:seq-no 1

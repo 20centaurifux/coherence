@@ -44,9 +44,10 @@
                                               any?
                                               :min-count 1))
 
-(s/def :coherence.specs.patch/dissoc (s/coll-of :coherence.specs.patch/key
-                                                :distinct true
-                                                :min-count 1))
+(s/def :coherence.specs.patch/dissoc (s/or :keys (s/coll-of :coherence.specs.patch/key
+                                                            :distinct true
+                                                            :min-count 1)
+                                           :all #{:all}))
 
 (s/def ::patch (s/keys :req-un [(or :coherence.specs.patch/assoc
                                     :coherence.specs.patch/dissoc)]))
